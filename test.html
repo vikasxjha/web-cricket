@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cricks - A Web Cricket Game</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background: linear-gradient(135deg, #1e3c72, #2a5298);
+        font-family: Arial, sans-serif;
+        color: white;
+      }
+
+      #game-container {
+        border: 2px solid #fff;
+        border-radius: 10px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+      }
+
+      canvas {
+        display: block;
+        border-radius: 8px;
+      }
+
+      #loading {
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game-container">
+      <div id="loading">
+        <h1>🏏 CRICKS</h1>
+        <p>Loading game...</p>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js"></script>
+    <script>
+      // Simple test to see if Phaser loads
+      document.addEventListener("DOMContentLoaded", function () {
+        console.log("DOM loaded");
+
+        if (typeof Phaser === "undefined") {
+          console.error("Phaser not loaded");
+          document.getElementById("loading").innerHTML =
+            '<h1>🏏 CRICKS</h1><p style="color: #ff6666;">Failed to load game engine. Please refresh the page.</p>';
+          return;
+        }
+
+        console.log("Phaser loaded successfully:", Phaser.VERSION);
+
+        // Simple MainMenu scene
+        class MainMenu extends Phaser.Scene {
+          constructor() {
+            super("MainMenu");
+          }
+
+          create() {
+            // Background
+            this.add.rectangle(400, 300, 800, 600, 0x1e3c72);
+
+            // Title
+            this.add
+              .text(400, 150, "🏏 CRICKS", {
+                fontSize: "64px",
+                fill: "#ffaa00",
+                fontWeight: "bold",
+                stroke: "#ffffff",
+                strokeThickness: 3,
+              })
+              .setOrigin(0.5);
+
+            // Tagline
+            this.add
+              .text(400, 220, "The Ultimate Web Cricket Experience", {
+                fontSize: "24px",
+                fill: "#ffffff",
+                fontStyle: "italic",
+              })
+              .setOrigin(0.5);
+
+            // Simple play button
+            const playButton = this.add
+              .text(400, 320, "▶ CLICK TO PLAY", {
+                fontSize: "28px",
+                fill: "#ffffff",
+                backgroundColor: "#ff6600",
+                padding: { x: 20, y: 10 },
+              })
+              .setOrigin(0.5)
+              .setInteractive()
+              .on("pointerdown", () => {
+                this.add
+                  .text(400, 400, "Game Starting...", {
+                    fontSize: "24px",
+                    fill: "#00ff00",
+                  })
+                  .setOrigin(0.5);
+              })
+              .on("pointerover", () => playButton.setScale(1.1))
+              .on("pointerout", () => playButton.setScale(1));
+
+            // Instructions
+            this.add
+              .text(400, 500, "Game is working! Full version loading...", {
+                fontSize: "18px",
+                fill: "#cccccc",
+              })
+              .setOrigin(0.5);
+          }
+        }
+
+        // Game configuration
+        const config = {
+          type: Phaser.AUTO,
+          width: 800,
+          height: 600,
+          parent: "game-container",
+          backgroundColor: "#2a5298",
+          scene: [MainMenu],
+        };
+
+        // Clear loading message
+        document.getElementById("loading").style.display = "none";
+
+        // Create game
+        const game = new Phaser.Game(config);
+
+        console.log("Game created successfully");
+      });
+    </script>
+  </body>
+</html>

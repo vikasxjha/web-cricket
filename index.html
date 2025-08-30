@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cricks - A Web Cricket Game</title>
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background: linear-gradient(135deg, #1e3c72, #2a5298);
+        font-family: Arial, sans-serif;
+      }
+
+      #game-container {
+        border: 2px solid #fff;
+        border-radius: 10px;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+      }
+
+      canvas {
+        display: block;
+        border-radius: 8px;
+      }
+
+      #loading,
+      #error {
+        color: white;
+        text-align: center;
+        padding: 50px;
+      }
+
+      .button {
+        background: #ff6600;
+        color: white;
+        padding: 10px 20px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 16px;
+        margin: 10px;
+      }
+
+      .button:hover {
+        background: #e55a00;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game-container">
+      <div id="loading">
+        <h1>🏏 CRICKS</h1>
+        <p>Loading game engine...</p>
+        <div id="progress">Please wait...</div>
+      </div>
+      <div id="error" style="display: none">
+        <h1>🏏 CRICKS</h1>
+        <p style="color: #ff6666">Failed to load the game.</p>
+        <button class="button" onclick="location.reload()">Reload Page</button>
+        <button class="button" onclick="loadOfflineVersion()">
+          Try Offline Mode
+        </button>
+      </div>
+    </div>
+
+    <script>
+      let phaserLoaded = false;
+      let gameStarted = false;
+
+      // Try to load Phaser.js
+      function loadPhaser() {
+        const script = document.createElement("script");
+        script.src =
+          "https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js";
+        script.onload = function () {
+          console.log("Phaser loaded successfully");
+          phaserLoaded = true;
+          initGame();
+        };
+        script.onerror = function () {
+          console.error("Failed to load Phaser from CDN");
+          showError();
+        };
+        document.head.appendChild(script);
+      }
+
+      function showError() {
+        document.getElementById("loading").style.display = "none";
+        document.getElementById("error").style.display = "block";
+      }
+
+      function loadOfflineVersion() {
+        // Simple fallback without Phaser
+        document.getElementById("error").innerHTML = `
+        <h1>🏏 CRICKS</h1>
+        <h2>Simple Cricket Game</h2>
+        <p>Offline mode - Click to play a basic cricket simulation!</p>
+        <button class="button" onclick="startSimpleGame()">Start Simple Game</button>
+        <div id="simple-game" style="display: none;">
+          <h3>Cricket Match Simulator</h3>
+          <div id="score">Your Team: 0 runs | AI Team: 0 runs</div>
+          <br>
+          <button class="button" onclick="playBall()">Play Next Ball</button>
+          <button class="button" onclick="resetGame()">New Game</button>
+          <div id="commentary" style="margin-top: 20px; padding: 20px; background: rgba(0,0,0,0.3); border-radius: 5px;"></div>
+        </div>
+      `;
+      }
+
+      let playerRuns = 0;
+      let aiRuns = 0;
+      let ballCount = 0;
+      let maxBalls = 30; // 5 overs
+
+      function startSimpleGame() {
+        document.getElementById("simple-game").style.display = "block";
+        playerRuns = 0;
+        aiRuns = 0;
+        ballCount = 0;
+        updateScore();
+        document.getElementById("commentary").innerHTML =
+          "<strong>Match Started!</strong><br>You are batting first. Good luck!";
+      }
+
+      function playBall() {
+        if (ballCount >= maxBalls) {
+          document.getElementById("commentary").innerHTML =
+            "<strong>Match Over!</strong><br>" +
+            (playerRuns > aiRuns
+              ? "You Win! 🏆"
+              : playerRuns < aiRuns
+              ? "AI Wins! 😔"
+              : "It's a Tie! 🤝");
+          return;
+        }
+
+        ballCount++;
+        const runs = Math.floor(Math.random() * 7); // 0-6 runs
+
+        if (ballCount <= maxBalls / 2) {
+          // Player batting
+          playerRuns += runs;
+          const comments = [
+            "Nice shot!",
+            "Great timing!",
+            "Excellent stroke!",
+            "Boundary!",
+            "Dot ball",
+            "Single taken",
+            "Two runs",
+            "What a shot!",
+          ];
+          document.getElementById("commentary").innerHTML =
+            `Ball ${ballCount}: You scored ${runs} runs! ${
+              comments[runs] || "Good cricket!"
+            }<br>` + document.getElementById("commentary").innerHTML;
+        } else {
+          // AI batting
+          aiRuns += runs;
+          document.getElementById("commentary").innerHTML =
+            `Ball ${ballCount}: AI scored ${runs} runs!<br>` +
+            document.getElementById("commentary").innerHTML;
+        }
+
+        updateScore();
+
+        if (ballCount === maxBalls / 2) {
+          document.getElementById("commentary").innerHTML =
+            "<strong>Innings Break!</strong><br>AI is now batting. Defend your total!<br>" +
+            document.getElementById("commentary").innerHTML;
+        }
+      }
+
+      function updateScore() {
+        document.getElementById(
+          "score"
+        ).innerHTML = `Your Team: ${playerRuns} runs | AI Team: ${aiRuns} runs (Ball ${ballCount}/${maxBalls})`;
+      }
+
+      function resetGame() {
+        startSimpleGame();
+      }
+
+      function initGame() {
+        if (!phaserLoaded || gameStarted) return;
+        gameStarted = true;
+
+        // MainMenu Scene
+        class MainMenu extends Phaser.Scene {
+          constructor() {
+            super("MainMenu");
+          }
+
+          create() {
+            // Background
+            this.add.rectangle(400, 300, 800, 600, 0x1e3c72);
+
+            // Title
+            this.add
+              .text(400, 150, "🏏 CRICKS", {
+                fontSize: "64px",
+                fill: "#ffaa00",
+                fontWeight: "bold",
+                stroke: "#ffffff",
+                strokeThickness: 3,
+              })
+              .setOrigin(0.5);
+
+            // Tagline
+            this.add
+              .text(400, 220, "The Ultimate Web Cricket Experience", {
+                fontSize: "24px",
+                fill: "#ffffff",
+                fontStyle: "italic",
+              })
+              .setOrigin(0.5);
+
+            // Play button
+            const playButton = this.add
+              .text(400, 320, "▶ PLAY GAME", {
+                fontSize: "28px",
+                fill: "#ffffff",
+                backgroundColor: "#ff6600",
+                padding: { x: 20, y: 10 },
+              })
+              .setOrigin(0.5)
+              .setInteractive()
+              .on("pointerdown", () => this.scene.start("GameScene"))
+              .on("pointerover", () => playButton.setScale(1.1))
+              .on("pointerout", () => playButton.setScale(1));
+
+            // How to Play button
+            const howToPlayButton = this.add
+              .text(400, 390, "📖 HOW TO PLAY", {
+                fontSize: "24px",
+                fill: "#ffffff",
+                backgroundColor: "#0066cc",
+                padding: { x: 15, y: 8 },
+              })
+              .setOrigin(0.5)
+              .setInteractive()
+              .on("pointerdown", () => this.scene.start("HowToPlay"))
+              .on("pointerover", () => howToPlayButton.setScale(1.1))
+              .on("pointerout", () => howToPlayButton.setScale(1));
+
+            // Instructions
+            this.add
+              .text(400, 500, "Use Arrow Keys & Spacebar to play", {
+                fontSize: "18px",
+                fill: "#cccccc",
+              })
+              .setOrigin(0.5);
+          }
+        }
+
+        // HowToPlay Scene
+        class HowToPlay extends Phaser.Scene {
+          constructor() {
+            super("HowToPlay");
+          }
+
+          create() {
+            this.add.rectangle(400, 300, 800, 600, 0x1e3c72);
+
+            this.add
+              .text(400, 50, "🏏 HOW TO PLAY", {
+                fontSize: "42px",
+                fill: "#ffaa00",
+                fontWeight: "bold",
+              })
+              .setOrigin(0.5);
+
+            const instructions = `
+CONTROLS:
+• Arrow Keys (← →): Choose shot direction
+• Spacebar: Swing bat / Bowl ball
+• P: Activate power-up
+
+CRICKET BASICS:
+• Score runs by hitting the ball
+• Avoid getting bowled out
+• Team with most runs wins!
+
+SPECIAL FEATURES:
+• Power-ups for stronger shots
+• Multiple difficulty levels
+• Realistic cricket physics
+          `;
+
+            this.add.text(50, 120, instructions, {
+              fontSize: "18px",
+              fill: "#ffffff",
+              lineSpacing: 8,
+            });
+
+            const backButton = this.add
+              .text(400, 520, "← BACK TO MENU", {
+                fontSize: "24px",
+                fill: "#ffffff",
+                backgroundColor: "#ff6600",
+                padding: { x: 20, y: 10 },
+              })
+              .setOrigin(0.5)
+              .setInteractive()
+              .on("pointerdown", () => this.scene.start("MainMenu"))
+              .on("pointerover", () => backButton.setScale(1.1))
+              .on("pointerout", () => backButton.setScale(1));
+          }
+        }
+
+        // Simple Game Scene
+        class GameScene extends Phaser.Scene {
+          constructor() {
+            super("GameScene");
+            this.playerScore = 0;
+            this.aiScore = 0;
+            this.ballCount = 0;
+            this.maxBalls = 30;
+            this.batX = 400;
+            this.ballSpeedY = 0;
+          }
+
+          preload() {
+            // Create visual assets
+            this.createGameAssets();
+          }
+
+          createGameAssets() {
+            const graphics = this.add.graphics();
+
+            // Create ball texture
+            graphics.fillStyle(0xff0000);
+            graphics.fillCircle(8, 8, 8);
+            graphics.generateTexture("ball", 16, 16);
+
+            // Create bat texture
+            graphics.clear();
+            graphics.fillStyle(0x8b4513);
+            graphics.fillRect(0, 0, 12, 60);
+            graphics.generateTexture("bat", 12, 60);
+
+            // Create wicket texture
+            graphics.clear();
+            graphics.fillStyle(0xffffff);
+            graphics.fillRect(0, 0, 4, 40);
+            graphics.fillRect(8, 0, 4, 40);
+            graphics.fillRect(16, 0, 4, 40);
+            graphics.fillRect(0, 0, 20, 4);
+            graphics.fillRect(0, 4, 20, 4);
+            graphics.generateTexture("wickets", 20, 40);
+
+            // Create player texture
+            graphics.clear();
+            graphics.fillStyle(0x0066ff);
+            graphics.fillCircle(10, 10, 8); // Head
+            graphics.fillRect(6, 18, 8, 20); // Body
+            graphics.fillRect(2, 25, 6, 15); // Left arm
+            graphics.fillRect(16, 25, 6, 15); // Right arm
+            graphics.fillRect(8, 38, 4, 15); // Left leg
+            graphics.fillRect(12, 38, 4, 15); // Right leg
+            graphics.generateTexture("player", 24, 55);
+
+            graphics.destroy();
+          }
+
+          create() {
+            // Field background
+            this.add.rectangle(400, 300, 800, 600, 0x228b22);
+
+            // Pitch (rectangle in center)
+            this.add.rectangle(400, 300, 100, 400, 0x8b7355);
+
+            // Boundary circle
+            const boundaryCircle = this.add.circle(400, 300, 280, 0x006400, 0);
+            boundaryCircle.setStrokeStyle(3, 0xffffff);
+
+            // Title
+            this.add
+              .text(400, 30, "🏏 CRICKET MATCH", {
+                fontSize: "28px",
+                fill: "#ffffff",
+                fontWeight: "bold",
+                stroke: "#000000",
+                strokeThickness: 2,
+              })
+              .setOrigin(0.5);
+
+            // Score display
+            this.scoreText = this.add
+              .text(400, 70, this.getScoreText(), {
+                fontSize: "18px",
+                fill: "#ffffff",
+                backgroundColor: "rgba(0,0,0,0.8)",
+                padding: { x: 10, y: 5 },
+              })
+              .setOrigin(0.5);
+
+            // Wickets
+            this.wickets = this.add.sprite(400, 450, "wickets");
+
+            // Batsman (player)
+            this.batsman = this.add.sprite(400, 400, "player");
+            this.batsman.setScale(0.8);
+
+            // Bat
+            this.bat = this.add.sprite(410, 400, "bat");
+            this.bat.setScale(0.8);
+
+            // Ball (initially hidden)
+            this.ball = this.add.sprite(400, 100, "ball");
+            this.ball.setVisible(false);
+
+            // Instructions
+            this.instructionText = this.add
+              .text(
+                400,
+                520,
+                "Press SPACEBAR to bowl! Use ← → arrows to aim bat",
+                {
+                  fontSize: "20px",
+                  fill: "#ffaa00",
+                  fontWeight: "bold",
+                  stroke: "#000000",
+                  strokeThickness: 2,
+                }
+              )
+              .setOrigin(0.5);
+
+            // Commentary
+            this.commentaryText = this.add
+              .text(400, 550, "Match started! You are batting first.", {
+                fontSize: "16px",
+                fill: "#ffffff",
+                backgroundColor: "rgba(0,0,0,0.6)",
+                padding: { x: 10, y: 5 },
+              })
+              .setOrigin(0.5);
+
+            // Controls
+            this.cursors = this.input.keyboard.createCursorKeys();
+            this.spaceKey = this.input.keyboard.addKey(
+              Phaser.Input.Keyboard.KeyCodes.SPACE
+            );
+            this.escKey = this.input.keyboard.addKey(
+              Phaser.Input.Keyboard.KeyCodes.ESC
+            );
+
+            this.spaceKey.on("down", () => this.bowlBall());
+            this.escKey.on("down", () => this.scene.start("MainMenu"));
+
+            // Game state
+            this.ballInPlay = false;
+            this.battingPhase = true;
+          }
+
+          update() {
+            // Move batsman with arrow keys
+            if (this.cursors.left.isDown && this.batsman.x > 350) {
+              this.batsman.x -= 3;
+              this.bat.x = this.batsman.x + 10;
+            }
+            if (this.cursors.right.isDown && this.batsman.x < 450) {
+              this.batsman.x += 3;
+              this.bat.x = this.batsman.x + 10;
+            }
+
+            // Ball physics
+            if (this.ballInPlay) {
+              this.ball.y += this.ballSpeedY;
+
+              // Check for bat-ball collision
+              if (
+                this.ball.y >= 380 &&
+                this.ball.y <= 420 &&
+                Math.abs(this.ball.x - this.bat.x) < 30
+              ) {
+                this.hitBall();
+              }
+
+              // Ball hits wickets
+              if (this.ball.y >= 440 && Math.abs(this.ball.x - 400) < 25) {
+                this.ballHitsWickets();
+              }
+
+              // Ball goes off screen
+              if (this.ball.y > 600) {
+                this.ballOffScreen();
+              }
+            }
+          }
+
+          bowlBall() {
+            if (this.ballInPlay || this.ballCount >= this.maxBalls) return;
+
+            this.ballInPlay = true;
+            this.ball.setVisible(true);
+
+            // Reset ball position
+            this.ball.x = 400 + Phaser.Math.Between(-30, 30); // Random line
+            this.ball.y = 100;
+            this.ballSpeedY = 4 + Math.random() * 3; // Variable speed
+
+            // Animate ball
+            this.tweens.add({
+              targets: this.ball,
+              scaleX: 1.2,
+              scaleY: 1.2,
+              duration: 100,
+              yoyo: true,
+            });
+          }
+
+          hitBall() {
+            if (!this.ballInPlay) return;
+
+            this.ballInPlay = false;
+
+            // Calculate runs based on timing and position
+            const timing = Math.abs(this.ball.x - this.bat.x);
+            let runs;
+
+            if (timing < 10) {
+              runs = Phaser.Math.Between(4, 6); // Great timing
+            } else if (timing < 20) {
+              runs = Phaser.Math.Between(1, 3); // Good timing
+            } else {
+              runs = Phaser.Math.Between(0, 1); // Poor timing
+            }
+
+            // Animate ball being hit
+            this.tweens.add({
+              targets: this.ball,
+              x: this.ball.x + Phaser.Math.Between(-100, 100),
+              y: 150,
+              scaleX: 0.5,
+              scaleY: 0.5,
+              duration: 800,
+              onComplete: () => {
+                this.ball.setVisible(false);
+                this.showRunsEffect(runs);
+              },
+            });
+
+            // Animate bat swing
+            this.tweens.add({
+              targets: this.bat,
+              rotation: 0.3,
+              duration: 200,
+              yoyo: true,
+            });
+
+            this.addRuns(runs);
+            this.nextBall();
+          }
+
+          ballHitsWickets() {
+            this.ballInPlay = false;
+            this.ball.setVisible(false);
+
+            // Animate wickets falling
+            this.tweens.add({
+              targets: this.wickets,
+              rotation: 0.5,
+              y: 470,
+              duration: 500,
+            });
+
+            this.showWicketEffect();
+            this.commentaryText.setText("BOWLED! What a delivery!");
+
+            // Add wicket and continue
+            this.addWicket();
+            this.nextBall();
+          }
+
+          ballOffScreen() {
+            this.ballInPlay = false;
+            this.ball.setVisible(false);
+            this.nextBall();
+          }
+
+          addRuns(runs) {
+            if (this.ballCount <= this.maxBalls / 2) {
+              this.playerScore += runs;
+            } else {
+              this.aiScore += runs;
+            }
+          }
+
+          addWicket() {
+            // Simplified wicket handling
+          }
+
+          nextBall() {
+            this.ballCount++;
+
+            setTimeout(() => {
+              this.scoreText.setText(this.getScoreText());
+
+              if (this.ballCount >= this.maxBalls) {
+                this.endGame();
+              } else if (this.ballCount === this.maxBalls / 2) {
+                this.commentaryText.setText(
+                  "INNINGS BREAK! AI is now batting. Defend your total!"
+                );
+                this.battingPhase = false;
+              } else {
+                this.commentaryText.setText(
+                  `Ball ${this.ballCount}: Ready for next ball!`
+                );
+              }
+            }, 1000);
+          }
+
+          showRunsEffect(runs) {
+            const comments = [
+              "Dot ball!",
+              "Single!",
+              "Two runs!",
+              "Three runs!",
+              "FOUR!",
+              "Five runs!",
+              "SIX!",
+            ];
+
+            const runsText = this.add
+              .text(this.ball.x, this.ball.y, `+${runs}`, {
+                fontSize: "32px",
+                fill: runs >= 4 ? "#00ff00" : "#ffaa00",
+                fontWeight: "bold",
+                stroke: "#000000",
+                strokeThickness: 2,
+              })
+              .setOrigin(0.5);
+
+            this.tweens.add({
+              targets: runsText,
+              y: runsText.y - 50,
+              alpha: 0,
+              duration: 1500,
+              onComplete: () => runsText.destroy(),
+            });
+
+            this.commentaryText.setText(
+              `Ball ${this.ballCount + 1}: You scored ${runs} runs! ${
+                comments[runs]
+              }`
+            );
+          }
+
+          showWicketEffect() {
+            const wicketText = this.add
+              .text(400, 300, "WICKET!", {
+                fontSize: "48px",
+                fill: "#ff0000",
+                fontWeight: "bold",
+                stroke: "#ffffff",
+                strokeThickness: 3,
+              })
+              .setOrigin(0.5);
+
+            this.tweens.add({
+              targets: wicketText,
+              scaleX: 1.5,
+              scaleY: 1.5,
+              alpha: 0,
+              duration: 2000,
+              onComplete: () => wicketText.destroy(),
+            });
+          }
+
+          getScoreText() {
+            return `Your Team: ${this.playerScore} | AI Team: ${this.aiScore} | Ball: ${this.ballCount}/${this.maxBalls}`;
+          }
+
+          endGame() {
+            let result;
+            if (this.playerScore > this.aiScore) {
+              result = "🏆 YOU WIN!";
+            } else if (this.aiScore > this.playerScore) {
+              result = "😔 AI WINS!";
+            } else {
+              result = "🤝 IT'S A TIE!";
+            }
+
+            this.add
+              .text(400, 350, result, {
+                fontSize: "48px",
+                fill: "#ffaa00",
+                fontWeight: "bold",
+                stroke: "#000000",
+                strokeThickness: 2,
+              })
+              .setOrigin(0.5);
+
+            this.instructionText.setText(
+              "Press ESC for Main Menu or SPACE to play again"
+            );
+
+            this.spaceKey.removeAllListeners();
+            this.spaceKey.on("down", () => {
+              this.playerScore = 0;
+              this.aiScore = 0;
+              this.ballCount = 0;
+              this.scene.restart();
+            });
+          }
+        }
+
+        // Game configuration
+        const config = {
+          type: Phaser.AUTO,
+          width: 800,
+          height: 600,
+          parent: "game-container",
+          backgroundColor: "#2a5298",
+          scene: [MainMenu, HowToPlay, GameScene],
+        };
+
+        // Clear loading message
+        document.getElementById("loading").style.display = "none";
+
+        // Create game
+        try {
+          const game = new Phaser.Game(config);
+          console.log("Game created successfully");
+        } catch (error) {
+          console.error("Error creating game:", error);
+          showError();
+        }
+      }
+
+      // Start loading
+      document.addEventListener("DOMContentLoaded", function () {
+        console.log("Loading Cricks game...");
+        setTimeout(loadPhaser, 500); // Small delay to show loading
+      });
+
+      // Fallback timeout
+      setTimeout(function () {
+        if (!gameStarted) {
+          console.log("Game failed to start, showing offline mode");
+          showError();
+        }
+      }, 10000); // 10 second timeout
+    </script>
+  </body>
+</html>

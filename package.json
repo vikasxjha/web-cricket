@@ -1,0 +1,28 @@
+{
+  "name": "cricks-cricket-game",
+  "version": "1.0.0",
+  "description": "A browser-based cricket game built with Phaser.js",
+  "main": "index.html",
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "dev": "python3 -m http.server 8080",
+    "serve": "python3 -m http.server"
+  },
+  "keywords": [
+    "cricket",
+    "game",
+    "phaser",
+    "javascript",
+    "sports",
+    "browser"
+  ],
+  "author": "Game Developer",
+  "license": "MIT",
+  "devDependencies": {},
+  "dependencies": {
+    "phaser": "^3.70.0"
+  },
+  "engines": {
+    "node": ">=14.0.0"
+  }
+}
